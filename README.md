@@ -1,4 +1,4 @@
-# Mycoses Infodemiology in Brazil (2015–2025)
+Online Search Interest in Mycoses in Brazil (2015–2025)
 
 Python scripts for spatial-temporal analysis, ecological correlations, and semantic network modeling of digital search interest (Google Trends Relative Search Volume, RSV) for five fungal infections in Brazil (2015–2025): **Candidiasis**, **Sporotrichosis**, **Cryptococcosis**, **Aspergillosis**, and **Histoplasmosis**.
 
