@@ -6,11 +6,13 @@ Python scripts for spatial-temporal analysis, ecological correlations, and seman
 
 ```text
 mycoses-google-trends-brazil/
-├── data/                 # Processed Google Trends RSV and socioeconomic/climatic datasets
-├── scripts/              # Python scripts for statistical analysis and figure generation
-├── figures/              # High-resolution publication figures
-├── LICENSE               # MIT License
-└── README.md             # Project documentation
+├── Scripts/
+│   ├── 01_temporal_regional_analysis.py   # Descriptive stats, Kruskal-Wallis, Friedman, SARIMA
+│   ├── 02_ecological_correlations.py      # Spearman/Pearson correlations & Figure 4 heatmap
+│   └── 03_semantic_networks.py            # Ontological semantic networks & Figure 5 panel
+├── .gitignore                             # Python gitignore rules
+├── LICENSE                                # MIT License
+└── README.md                              # Project documentation
 ```
 
 ## Requirements
