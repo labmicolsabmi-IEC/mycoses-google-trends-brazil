@@ -1,11 +1,13 @@
 """
 02_ecological_correlations.py
 -----------------------------
-Ecological correlation analysis using Spearman's rank correlation coefficient
-(rho) between state-level Google Trends RSV (N = 27 Brazilian Federative Units,
-2015–2025) and socioeconomic, demographic, environmental, and epidemiological
-indicators (HDI, Population Density, Mean Precipitation, Mean Temperature,
-Standardized Mortality Rate, and Hospital Morbidity Rate).
+Ecological correlation analysis between state-level Google Trends RSV
+(N = 27 Brazilian Federative Units, 2015–2025) and socioeconomic,
+demographic, environmental, and epidemiological indicators:
+  - Pearson's correlation coefficient (r): RSV vs. Human Development Index (HDI).
+  - Spearman's rank correlation coefficient (rho): RSV vs. Population Density,
+    Mean Precipitation, Mean Temperature, Standardized Mortality Rate, and
+    Hospital Morbidity Rate (and non-parametric sensitivity checks).
 
 Validated environment:
   Python 3.10.16 | pandas 2.0.0 | numpy 1.26.3 | scipy 1.12.0 |
@@ -23,14 +25,15 @@ import seaborn as sns
 from scipy import stats
 
 
-def compute_spearman_correlations(
+def compute_correlations(
     df: pd.DataFrame,
     disease_cols: list[str],
     predictor_cols: list[str],
+    method: str = "spearman",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Compute Spearman's rank correlation coefficients (rho) and two-tailed
-    p-values between disease RSV columns and independent indicator columns.
+    Compute correlation coefficients (Spearman's rho or Pearson's r) and
+    two-tailed p-values between disease RSV columns and independent indicators.
     """
     corr_df = pd.DataFrame(index=disease_cols, columns=predictor_cols, dtype=float)
     pval_df = pd.DataFrame(index=disease_cols, columns=predictor_cols, dtype=float)
@@ -38,7 +41,12 @@ def compute_spearman_correlations(
     for d in disease_cols:
         for pred in predictor_cols:
             sub = df[[d, pred]].dropna()
-            r, p = stats.spearmanr(sub[d], sub[pred])
+            if method == "spearman":
+                r, p = stats.spearmanr(sub[d], sub[pred])
+            elif method == "pearson":
+                r, p = stats.pearsonr(sub[d], sub[pred])
+            else:
+                raise ValueError("method must be 'spearman' or 'pearson'")
             corr_df.loc[d, pred] = r
             pval_df.loc[d, pred] = p
 
@@ -196,25 +204,33 @@ def main():
             "histoplasmosis",
             "global_mycoses",
         ]
-        candidate_predictors = [
-            "hdi",
+        diseases = [c for c in candidate_diseases if c in df_eco.columns]
+
+        # 1. Pearson correlation (r) for RSV vs. HDI
+        if diseases and "hdi" in df_eco.columns:
+            r_df, p_r_df = compute_correlations(df_eco, diseases, ["hdi"], method="pearson")
+            print("\n=== Pearson Correlation (r): RSV vs. HDI ===")
+            print(r_df.round(3))
+            print("\n=== Pearson Two-Tailed p-values ===")
+            print(p_r_df.round(4))
+
+        # 2. Spearman correlation (rho) for demographic, climatic, and epidemiological indicators
+        candidate_spearman = [
             "population_density",
             "mean_precipitation",
             "mean_temperature",
             "standardized_mortality_rate",
             "hospital_morbidity_rate",
         ]
-        diseases = [c for c in candidate_diseases if c in df_eco.columns]
-        predictors = [c for c in candidate_predictors if c in df_eco.columns]
-
-        if diseases and predictors:
-            rho_df, p_df = compute_spearman_correlations(df_eco, diseases, predictors)
-            print("\n=== Recomputed Spearman Correlations (rho) ===")
+        spearman_preds = [c for c in candidate_spearman if c in df_eco.columns]
+        if diseases and spearman_preds:
+            rho_df, p_rho_df = compute_correlations(
+                df_eco, diseases, spearman_preds, method="spearman"
+            )
+            print("\n=== Spearman Correlations (rho): RSV vs. Ecological/Epidemiological Variables ===")
             print(rho_df.round(3))
-            print("\n=== Recomputed Two-Tailed p-values ===")
-            print(p_df.round(4))
-        else:
-            print("[Info] Expected disease/predictor columns not found in ecological_data_uf.csv.")
+            print("\n=== Spearman Two-Tailed p-values ===")
+            print(p_rho_df.round(4))
 
 
 if __name__ == "__main__":
