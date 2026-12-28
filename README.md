@@ -12,29 +12,30 @@ mycoses-google-trends-brazil/
 │   └── 03_semantic_networks.py            # Ontological semantic networks & Figure 5 panel
 ├── .gitignore                             # Python gitignore rules
 ├── LICENSE                                # MIT License
-└── README.md                              # Project documentation
+├── README.md                              # Project documentation
+└── requirements.txt                       # Exact Python package versions
 ```
 
 ## Requirements
 
-- Python 3.9+
-- Main libraries: `pandas`, `numpy`, `scipy`, `statsmodels`, `matplotlib`, `seaborn`, `networkx`
+- **Python:** 3.10.16
+- **Libraries:** `pandas==2.0.0`, `numpy==1.26.3`, `scipy==1.12.0`, `statsmodels==0.14.0`, `matplotlib==3.6.0`, `seaborn==0.12.2`, `networkx==3.4.2`
 
-Install dependencies via pip:
+Install exact dependencies via pip:
 
 ```bash
-pip install pandas numpy scipy statsmodels matplotlib seaborn networkx
+pip install -r requirements.txt
 ```
 
 ## Methods Summary
 
 - **Temporal & Regional Analysis:** Friedman and Kruskal-Wallis tests, plus SARIMA modeling for seasonal predictability.
 - **Ecological Correlations:** Spearman (ρ) and Pearson (r) correlations between state-level RSV (N = 27 Federative Units), Human Development Index (HDI), population density, mean precipitation, and mean temperature.
-- **Semantic Networks:** Graph-based mapping of related search queries categorized into four ontological domains (Clinical Manifestations, Pharmacotherapy & Management, Reservoirs/Vectors, and Nosological Concepts).
+- **Semantic Networks:** Graph-based mapping of related search queries categorized into four ontological domains (Clinical Signs, Symptoms & Sites; Pharmacotherapy & Management; Reservoir, Vector & Ecological Niche; and Nosological Concept & General Query).
 
 ## Data Availability
 
-Google Trends data are publicly available at [trends.google.com](https://trends.google.com/). Socioeconomic and demographic indicators were obtained from IBGE/PNUD, and climatic variables from INMET.
+Google Trends data are publicly available at [trends.google.com](https://trends.google.com/). Socioeconomic, demographic, climatic, and epidemiological indicators were obtained from IBGE/PNUD, INMET, and DATASUS. Processed datasets compiled for this study are available from the corresponding author upon reasonable request.
 
 ## Citation
 
