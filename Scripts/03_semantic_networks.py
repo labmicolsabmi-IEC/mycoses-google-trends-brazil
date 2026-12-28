@@ -4,27 +4,48 @@
 Generates Figure 5: Semantic architecture of digital queries associated with
 five fungal infections in Brazil (2015–2025).
 
-Node sizes are proportional to the Median RSV (2015–2025) of each search term,
-grouped into four ontological domains:
-  - Clinical Signs, Symptoms & Sites (coral/red)
-  - Pharmacotherapy & Management (blue)
-  - Reservoir, Vector & Ecological Niche (teal/green)
-  - Nosological Concept & General Query (purple)
+Validated environment:
+  Python 3.10.16 | pandas 2.0.0 | numpy 1.26.3 | networkx 3.4.2 |
+  matplotlib 3.6.0
 
-Outputs high-resolution PNG (300 DPI), TIFF (LZW, 300 DPI), and vector PDF
-into the `figures/` directory.
+Methodological alignment:
+  - Nodes represent deduplicated related Google Trends queries with their
+    11-year Median RSV (2015–2025), categorized into four ontological domains:
+      (1) Clinical Signs, Symptoms & Sites
+      (2) Pharmacotherapy & Management
+      (3) Reservoir, Vector & Ecological Niche
+      (4) Nosological Concept & General Query
+  - Node area is scaled proportionally to Median RSV using square-root
+    scaling to preserve visual readability across orders of magnitude.
+  - Edges reflect the final curated semantic topology obtained after
+    systematic binary evaluation (Gemini 1.5 Pro API) followed by blind,
+    paired manual curation by the authors against Brazilian mycological
+    literature.
+  - Graph layouts use the Fruchterman-Reingold force-directed algorithm
+    (`networkx.spring_layout`) with fixed random seeds for full reproducibility.
+
+Outputs high-resolution PNG (300 DPI), TIFF (LZW, 300 DPI), vector PDF,
+and a summary CSV of node metrics in the `figures/` directory.
 """
 
 import os
 import networkx as nx
-import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
 
 COLOR_MAP_CATEGORIES = {
     "Clinical": "#e26d5c",     # Coral/red
     "Pharma": "#2b83ba",       # Blue
     "Environment": "#2a9d8f",  # Teal/green
     "Concept": "#7b3294",      # Purple
+}
+
+DOMAIN_LABELS = {
+    "Clinical": "Clinical Signs, Symptoms & Sites",
+    "Pharma": "Pharmacotherapy & Management",
+    "Environment": "Reservoir, Vector & Ecological Niche",
+    "Concept": "Nosological Concept & General Query",
 }
 
 MYCOSES_SEMANTIC_DATA = {
@@ -171,14 +192,15 @@ SEEDS = {
 
 
 def calc_node_size(median_rsv: float) -> float:
-    """Scale node area proportionally to median RSV for visual readability."""
+    """Scale node area proportionally to Median RSV via square-root scaling."""
     return 1150 + (np.sqrt(median_rsv) * 145)
 
 
-def generate_semantic_networks(output_prefix: str = "figure5_semantic_networks_en") -> None:
-    """Build and export the 2x3 semantic network panel."""
+def generate_semantic_networks(output_prefix: str = "figure5_semantic_networks_en") -> pd.DataFrame:
+    """Build the 2x3 semantic network panel and return a DataFrame of node metrics."""
     fig, axes = plt.subplots(2, 3, figsize=(24, 15), dpi=300)
     axes = axes.flatten()
+    metrics_rows = []
 
     for idx, (disease, dinfo) in enumerate(MYCOSES_SEMANTIC_DATA.items()):
         ax = axes[idx]
@@ -193,6 +215,19 @@ def generate_semantic_networks(output_prefix: str = "figure5_semantic_networks_e
 
         for u, v in dinfo["edges"]:
             G.add_edge(u, v)
+
+        deg_centrality = nx.degree_centrality(G)
+        for term, rsv, cat in dinfo["nodes"]:
+            metrics_rows.append(
+                {
+                    "Mycosis": disease,
+                    "Term": term,
+                    "Ontological_Domain": DOMAIN_LABELS[cat],
+                    "Median_RSV": rsv,
+                    "Degree": G.degree[term],
+                    "Degree_Centrality": round(deg_centrality[term], 4),
+                }
+            )
 
         k_val = 1.85 if disease == "Sporotrichosis" else 1.55
         pos = nx.spring_layout(G, seed=SEEDS[disease], k=k_val, iterations=160)
@@ -243,25 +278,25 @@ def generate_semantic_networks(output_prefix: str = "figure5_semantic_networks_e
     legend_elements = [
         plt.Line2D(
             [0], [0], marker="o", color="w",
-            label="Clinical Signs, Symptoms & Sites",
+            label=DOMAIN_LABELS["Clinical"],
             markerfacecolor=COLOR_MAP_CATEGORIES["Clinical"],
             markersize=20, markeredgecolor="#333", markeredgewidth=1.5,
         ),
         plt.Line2D(
             [0], [0], marker="o", color="w",
-            label="Pharmacotherapy & Management",
+            label=DOMAIN_LABELS["Pharma"],
             markerfacecolor=COLOR_MAP_CATEGORIES["Pharma"],
             markersize=20, markeredgecolor="#333", markeredgewidth=1.5,
         ),
         plt.Line2D(
             [0], [0], marker="o", color="w",
-            label="Reservoir, Vector & Ecological Niche",
+            label=DOMAIN_LABELS["Environment"],
             markerfacecolor=COLOR_MAP_CATEGORIES["Environment"],
             markersize=20, markeredgecolor="#333", markeredgewidth=1.5,
         ),
         plt.Line2D(
             [0], [0], marker="o", color="w",
-            label="Nosological Concept & General Query",
+            label=DOMAIN_LABELS["Concept"],
             markerfacecolor=COLOR_MAP_CATEGORIES["Concept"],
             markersize=20, markeredgecolor="#333", markeredgewidth=1.5,
         ),
@@ -293,8 +328,14 @@ def generate_semantic_networks(output_prefix: str = "figure5_semantic_networks_e
     )
     plt.savefig(os.path.join("figures", f"{output_prefix}.pdf"), format="pdf")
     plt.close()
-    print(f"Saved figures/{output_prefix}.[png|tif|pdf]")
+
+    metrics_df = pd.DataFrame(metrics_rows)
+    metrics_path = os.path.join("figures", f"{output_prefix}_node_metrics.csv")
+    metrics_df.to_csv(metrics_path, index=False)
+    print(f"Saved figures/{output_prefix}.[png|tif|pdf] and {metrics_path}")
+    return metrics_df
 
 
 if __name__ == "__main__":
-    generate_semantic_networks()
+    df_metrics = generate_semantic_networks()
+    print(df_metrics.groupby("Mycosis")[["Median_RSV", "Degree"]].describe().round(2))

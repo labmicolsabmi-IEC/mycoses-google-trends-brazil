@@ -1,46 +1,46 @@
 """
 02_ecological_correlations.py
 -----------------------------
-Ecological correlation analysis (Spearman's rho and Pearson's r) between
-state-level Google Trends RSV (N = 27 Brazilian Federative Units, 2015–2025)
-and socioeconomic/environmental indicators (HDI, Population Density,
-Mean Precipitation, and Mean Temperature).
+Ecological correlation analysis using Spearman's rank correlation coefficient
+(rho) between state-level Google Trends RSV (N = 27 Brazilian Federative Units,
+2015–2025) and socioeconomic, demographic, environmental, and epidemiological
+indicators (HDI, Population Density, Mean Precipitation, Mean Temperature,
+Standardized Mortality Rate, and Hospital Morbidity Rate).
+
+Validated environment:
+  Python 3.10.16 | pandas 2.0.0 | numpy 1.26.3 | scipy 1.12.0 |
+  matplotlib 3.6.0 | seaborn 0.12.2
 
 Also reproduces Figure 4 (Ecological Correlation Heatmap) in publication
-quality (300 DPI PNG, TIFF, and vector PDF).
+quality (300 DPI PNG, LZW-compressed TIFF, and vector PDF).
 """
 
 import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import seaborn as sns
 from scipy import stats
 
 
-def compute_correlations(
+def compute_spearman_correlations(
     df: pd.DataFrame,
     disease_cols: list[str],
-    env_cols: list[str],
-    method: str = "spearman",
+    predictor_cols: list[str],
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Compute correlation coefficients and two-tailed p-values between
-    disease RSV columns and ecological/socioeconomic columns.
+    Compute Spearman's rank correlation coefficients (rho) and two-tailed
+    p-values between disease RSV columns and independent indicator columns.
     """
-    corr_df = pd.DataFrame(index=disease_cols, columns=env_cols, dtype=float)
-    pval_df = pd.DataFrame(index=disease_cols, columns=env_cols, dtype=float)
+    corr_df = pd.DataFrame(index=disease_cols, columns=predictor_cols, dtype=float)
+    pval_df = pd.DataFrame(index=disease_cols, columns=predictor_cols, dtype=float)
 
     for d in disease_cols:
-        for e in env_cols:
-            sub = df[[d, e]].dropna()
-            if method == "spearman":
-                r, p = stats.spearmanr(sub[d], sub[e])
-            elif method == "pearson":
-                r, p = stats.pearsonr(sub[d], sub[e])
-            else:
-                raise ValueError("method must be 'spearman' or 'pearson'")
-            corr_df.loc[d, e] = r
-            pval_df.loc[d, e] = p
+        for pred in predictor_cols:
+            sub = df[[d, pred]].dropna()
+            r, p = stats.spearmanr(sub[d], sub[pred])
+            corr_df.loc[d, pred] = r
+            pval_df.loc[d, pred] = p
 
     return corr_df, pval_df
 
@@ -72,51 +72,48 @@ def plot_ecological_heatmap(
     output_prefix: str = "figure4_ecological_correlations_en",
 ) -> None:
     """Generate publication-ready ecological correlation heatmap (Figure 4)."""
-    fig, ax = plt.subplots(figsize=(8.8, 7.2), dpi=300)
+    sns.set_theme(style="white")
 
-    im = ax.imshow(corr_matrix, cmap="coolwarm", vmin=-0.8, vmax=0.8, aspect="auto")
-
-    # Configure axes
-    ax.set_xticks(np.arange(len(col_labels)))
-    ax.set_yticks(np.arange(len(row_labels)))
-    ax.set_xticklabels(col_labels, fontsize=11, fontweight="bold")
-    ax.set_yticklabels(row_labels, fontsize=11, fontweight="bold")
-    ax.tick_params(top=False, bottom=False, left=False, right=False)
-
-    # White gridlines separating cells
-    ax.set_xticks(np.arange(-0.5, len(col_labels), 1), minor=True)
-    ax.set_yticks(np.arange(-0.5, len(row_labels), 1), minor=True)
-    ax.grid(which="minor", color="white", linestyle="-", linewidth=2.0)
-    ax.tick_params(which="minor", bottom=False, left=False)
-
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-
-    # Annotate cells
+    corr_df = pd.DataFrame(corr_matrix, index=row_labels, columns=col_labels)
+    annot_matrix = np.empty(corr_matrix.shape, dtype=object)
     for i in range(corr_matrix.shape[0]):
         for j in range(corr_matrix.shape[1]):
-            val = corr_matrix[i, j]
-            p_val = pval_matrix[i, j]
-            text = format_annotation(val, p_val)
-            text_color = "white" if abs(val) >= 0.43 else "#1a1a1a"
-            ax.text(
-                j,
-                i,
-                text,
-                ha="center",
-                va="center",
-                color=text_color,
-                fontsize=10.5,
-                fontweight="bold" if p_val < 0.05 else "normal",
-            )
+            annot_matrix[i, j] = format_annotation(corr_matrix[i, j], pval_matrix[i, j])
 
-    # Colorbar
-    cbar = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    fig, ax = plt.subplots(figsize=(8.8, 7.2), dpi=300)
+
+    hm = sns.heatmap(
+        corr_df,
+        annot=annot_matrix,
+        fmt="",
+        cmap="coolwarm",
+        vmin=-0.8,
+        vmax=0.8,
+        center=0.0,
+        linewidths=2.0,
+        linecolor="white",
+        cbar_kws={"label": "Spearman Coefficient (ρ)", "fraction": 0.046, "pad": 0.04},
+        ax=ax,
+    )
+
+    # Style cell annotations (bold significant cells, high-contrast text color)
+    for idx, text_obj in enumerate(ax.texts):
+        i, j = divmod(idx, corr_matrix.shape[1])
+        val = corr_matrix[i, j]
+        p_val = pval_matrix[i, j]
+        text_obj.set_color("white" if abs(val) >= 0.43 else "#1a1a1a")
+        text_obj.set_fontsize(10.5)
+        text_obj.set_fontweight("bold" if p_val < 0.05 else "normal")
+
+    ax.set_xticklabels(col_labels, fontsize=11, fontweight="bold", rotation=0)
+    ax.set_yticklabels(row_labels, fontsize=11, fontweight="bold", rotation=0)
+    ax.tick_params(top=False, bottom=False, left=False, right=False)
+
+    cbar = hm.collections[0].colorbar
     cbar.set_label("Spearman Coefficient (ρ)", fontsize=11, fontweight="bold", labelpad=10)
     cbar.ax.tick_params(labelsize=10)
     cbar.outline.set_visible(False)
 
-    # Title and footnote
     ax.set_title(
         "Ecological Correlation: Mycoses RSV vs. Environmental & Demographic Variables (2015–2025)",
         fontsize=12,
@@ -191,7 +188,7 @@ def main():
     eco_path = os.path.join("data", "ecological_data_uf.csv")
     if os.path.exists(eco_path):
         df_eco = pd.read_csv(eco_path)
-        diseases = [
+        candidate_diseases = [
             "candidiasis",
             "sporotrichosis",
             "cryptococcosis",
@@ -199,12 +196,25 @@ def main():
             "histoplasmosis",
             "global_mycoses",
         ]
-        env_vars = ["hdi", "population_density", "mean_precipitation", "mean_temperature"]
-        rho_df, p_df = compute_correlations(df_eco, diseases, env_vars, method="spearman")
-        print("\n=== Recomputed Spearman Correlations ===")
-        print(rho_df.round(3))
-        print("\n=== Recomputed p-values ===")
-        print(p_df.round(4))
+        candidate_predictors = [
+            "hdi",
+            "population_density",
+            "mean_precipitation",
+            "mean_temperature",
+            "standardized_mortality_rate",
+            "hospital_morbidity_rate",
+        ]
+        diseases = [c for c in candidate_diseases if c in df_eco.columns]
+        predictors = [c for c in candidate_predictors if c in df_eco.columns]
+
+        if diseases and predictors:
+            rho_df, p_df = compute_spearman_correlations(df_eco, diseases, predictors)
+            print("\n=== Recomputed Spearman Correlations (rho) ===")
+            print(rho_df.round(3))
+            print("\n=== Recomputed Two-Tailed p-values ===")
+            print(p_df.round(4))
+        else:
+            print("[Info] Expected disease/predictor columns not found in ecological_data_uf.csv.")
 
 
 if __name__ == "__main__":
